@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CourtIQ Coach — Dashboard</title>
+  <link rel="stylesheet" href="coach.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+
+  <!-- Firebase SDK (v9 compat mode — works via CDN with no bundler) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+</head>
+<body>
+
+<!-- =====================
+     AUTH SCREEN
+===================== -->
+<div id="authScreen" class="auth-screen">
+  <div class="auth-bg-grid"></div>
+  <div class="auth-wrap">
+
+    <div class="auth-brand">
+      <span class="auth-logo">🏀 CourtIQ</span>
+      <span class="auth-role-badge">Coach Portal</span>
+      <p class="auth-tagline">Manage your roster. Track every player. Build winners.</p>
+    </div>
+
+    <!-- Login -->
+    <div class="auth-card" id="loginPanel">
+      <h2 class="auth-title">Coach Sign In</h2>
+      <div class="form-group"><label>Email</label><input type="email" id="loginEmail" class="form-input" placeholder="coach@example.com"/></div>
+      <div class="form-group"><label>Password</label>
+        <div class="pw-wrap"><input type="password" id="loginPw" class="form-input" placeholder="••••••••"/>
+          <button class="pw-toggle" data-t="loginPw">👁</button></div>
+      </div>
+      <div id="loginErr" class="auth-error"></div>
+      <button class="btn btn-primary full-width" id="loginBtn">Sign In</button>
+      <p class="auth-switch">New coach? <button class="auth-link" id="toReg">Create account →</button></p>
+      <div class="auth-divider">or</div>
+      <a href="index.html" class="btn btn-ghost full-width" style="text-align:center;text-decoration:none;">← Back to Player App</a>
+    </div>
+
+    <!-- Register -->
+    <div class="auth-card" id="registerPanel" style="display:none">
+      <h2 class="auth-title">Create Coach Account</h2>
+      <div class="form-grid">
+        <div class="form-group"><label>First Name</label><input type="text" id="regFirst" class="form-input" placeholder="Mike"/></div>
+        <div class="form-group"><label>Last Name</label><input type="text" id="regLast" class="form-input" placeholder="Krzyzewski"/></div>
+      </div>
+      <div class="form-group"><label>Email</label><input type="email" id="regEmail" class="form-input" placeholder="coach@example.com"/></div>
+      <div class="form-group"><label>Password</label>
+        <div class="pw-wrap"><input type="password" id="regPw" class="form-input" placeholder="Min 6 characters"/>
+          <button class="pw-toggle" data-t="regPw">👁</button></div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group"><label>Team / Organization</label><input type="text" id="regTeam" class="form-input" placeholder="Westside Eagles"/></div>
+        <div class="form-group"><label>Level</label>
+          <select id="regLevel" class="form-input">
+            <option>Youth (8–12)</option><option>Middle School</option><option>High School</option>
+            <option>AAU / Travel</option><option>College</option><option>Pro / Semi-Pro</option>
+          </select>
+        </div>
+      </div>
+      <div id="regErr" class="auth-error"></div>
+      <button class="btn btn-primary full-width" id="regBtn">Create Account</button>
+      <p class="auth-switch">Already a coach? <button class="auth-link" id="toLogin">Sign in →</button></p>
+    </div>
+
+  </div>
+</div>
+
+<!-- =====================
+     APP SHELL
+===================== -->
+<div id="appShell" style="display:none">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <span>🏀</span>
+      <div>
+        <div class="logo-text">CourtIQ</div>
+        <div class="logo-sub">Coach Portal</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <button class="nav-item active" data-view="roster">  <span class="nav-icon">👥</span> Roster</button>
+      <button class="nav-item" data-view="invites">        <span class="nav-icon">📨</span> Invites</button>
+      <button class="nav-item" data-view="leaderboard">   <span class="nav-icon">🏆</span> Leaderboard</button>
+      <button class="nav-item" data-view="settings">      <span class="nav-icon">⚙️</span> Settings</button>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="coach-badge" id="coachBadge">
+        <div class="coach-avatar" id="coachAvatar">CO</div>
+        <div class="coach-info">
+          <span class="coach-name" id="coachName">Coach</span>
+          <span class="coach-team" id="coachTeamLabel">—</span>
+        </div>
+      </div>
+      <button class="btn-signout" id="signOutBtn">⎋ Sign Out</button>
+    </div>
+  </aside>
+
+  <!-- TOPBAR (mobile) -->
+  <header class="topbar">
+    <button class="menu-toggle" id="menuToggle">☰</button>
+    <span class="topbar-title">CourtIQ Coach</span>
+  </header>
+
+  <!-- MAIN -->
+  <main class="main-content">
+
+    <!-- ===== ROSTER VIEW ===== -->
+    <div class="view active" id="view-roster">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Roster</h1>
+          <p class="page-sub" id="rosterSub">Loading players…</p>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-ghost" id="refreshRosterBtn">↻ Refresh</button>
+          <button class="btn btn-primary" id="openInviteModalBtn">+ Invite Player</button>
+        </div>
+      </div>
+
+      <!-- Summary bar -->
+      <div class="summary-bar" id="rosterSummary">
+        <div class="summary-card"><span class="sum-num" id="sumPlayers">0</span><span class="sum-label">Players</span></div>
+        <div class="summary-card"><span class="sum-num" id="sumGames">0</span><span class="sum-label">Total Games</span></div>
+        <div class="summary-card"><span class="sum-num" id="sumPPG">—</span><span class="sum-label">Roster PPG</span></div>
+        <div class="summary-card accent"><span class="sum-num" id="sumPlansActive">0</span><span class="sum-label">Active Plans</span></div>
+      </div>
+
+      <!-- Filters -->
+      <div class="roster-filters">
+        <input type="text" id="rosterSearch" class="form-input search-input" placeholder="🔍 Search players…"/>
+        <select id="rosterSort" class="form-input" style="width:160px">
+          <option value="name">Sort: Name</option>
+          <option value="ppg">Sort: PPG ↓</option>
+          <option value="games">Sort: Games ↓</option>
+          <option value="activity">Sort: Last Active</option>
+        </select>
+      </div>
+
+      <!-- Player grid -->
+      <div class="player-grid" id="playerGrid">
+        <div class="empty-roster" id="emptyRoster">
+          <div class="empty-icon">👥</div>
+          <div class="empty-title">No players yet</div>
+          <p class="empty-desc">Invite players using the button above. They'll appear here once they join your team.</p>
+          <button class="btn btn-primary" onclick="document.getElementById('openInviteModalBtn').click()">+ Invite First Player</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PLAYER DETAIL VIEW ===== -->
+    <div class="view" id="view-player">
+      <div class="page-header">
+        <div style="display:flex;align-items:center;gap:12px">
+          <button class="btn btn-ghost btn-sm" id="backToRosterBtn">← Roster</button>
+          <div>
+            <h1 class="page-title" id="playerDetailName">Player</h1>
+            <p class="page-sub" id="playerDetailSub">Loading…</p>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px">
+          <button class="btn btn-ghost" id="removePlayerBtn">🗑 Remove</button>
+        </div>
+      </div>
+
+      <!-- Player header card -->
+      <div class="player-profile-card" id="playerProfileCard"></div>
+
+      <!-- Stat summary cards -->
+      <div class="stat-cards" id="playerStatCards"></div>
+
+      <!-- Tabs -->
+      <div class="detail-tabs">
+        <button class="detail-tab active" data-tab="games">📊 Game Log</button>
+        <button class="detail-tab" data-tab="training">📋 Training</button>
+        <button class="detail-tab" data-tab="film">🎬 Film Review</button>
+        <button class="detail-tab" data-tab="charts">📈 Charts</button>
+      </div>
+
+      <div class="detail-tab-content active" id="tab-games">
+        <div id="playerGamesTable"></div>
+      </div>
+      <div class="detail-tab-content" id="tab-training">
+        <div id="playerTrainingDetail"></div>
+      </div>
+      <div class="detail-tab-content" id="tab-film">
+        <div id="filmReviewPanel"></div>
+      </div>
+      <div class="detail-tab-content" id="tab-charts">
+        <div class="charts-grid">
+          <div class="card"><div class="card-header"><span>Scoring Trend</span></div><div class="card-body"><canvas id="playerScoringChart" height="160"></canvas></div></div>
+          <div class="card"><div class="card-header"><span>Shooting Splits</span></div><div class="card-body"><canvas id="playerShootingChart" height="200"></canvas></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== INVITES VIEW ===== -->
+    <div class="view" id="view-invites">
+      <div class="page-header">
+        <div><h1 class="page-title">Invites</h1><p class="page-sub">Manage your team invite codes</p></div>
+        <button class="btn btn-primary" id="genInviteBtn">+ Generate Invite Code</button>
+      </div>
+      <div class="invites-list" id="invitesList">
+        <p class="empty-state">No invite codes yet.</p>
+      </div>
+    </div>
+
+    <!-- ===== LEADERBOARD VIEW ===== -->
+    <div class="view" id="view-leaderboard">
+      <div class="page-header">
+        <div><h1 class="page-title">Leaderboard</h1><p class="page-sub">Top performers on your roster</p></div>
+        <select id="lbStat" class="form-input" style="width:140px">
+          <option value="ppg">PPG</option>
+          <option value="rpg">RPG</option>
+          <option value="apg">APG</option>
+          <option value="fg">FG%</option>
+          <option value="games">Games Logged</option>
+          <option value="training">Training Days Done</option>
+        </select>
+      </div>
+      <div id="leaderboardList"></div>
+    </div>
+
+    <!-- ===== SETTINGS VIEW ===== -->
+    <div class="view" id="view-settings">
+      <div class="page-header">
+        <div><h1 class="page-title">Settings</h1><p class="page-sub">Your coach profile</p></div>
+      </div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header"><span>Profile</span></div>
+          <div class="card-body">
+            <div class="form-grid">
+              <div class="form-group"><label>First Name</label><input type="text" id="setFirst" class="form-input"/></div>
+              <div class="form-group"><label>Last Name</label><input type="text" id="setLast" class="form-input"/></div>
+            </div>
+            <div class="form-group"><label>Team / Organization</label><input type="text" id="setTeam" class="form-input"/></div>
+            <div class="form-group"><label>Level</label>
+              <select id="setLevel" class="form-input">
+                <option>Youth (8–12)</option><option>Middle School</option><option>High School</option>
+                <option>AAU / Travel</option><option>College</option><option>Pro / Semi-Pro</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Bio / Credentials</label><textarea id="setBio" class="form-input" rows="3" placeholder="Head coach at…"></textarea></div>
+            <button class="btn btn-primary" id="saveSettingsBtn">💾 Save Changes</button>
+            <div id="settingsSaved" class="save-confirm" style="display:none">✅ Saved!</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span>Team Code</span></div>
+          <div class="card-body">
+            <p style="font-size:.85rem;color:var(--text2);margin-bottom:14px">Share your team code with players. When they enter it in the CourtIQ player app, they'll appear on your roster automatically.</p>
+            <div class="team-code-display" id="teamCodeDisplay">—</div>
+            <button class="btn btn-ghost full-width" style="margin-top:10px" id="copyTeamCodeBtn">📋 Copy Code</button>
+            <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border)">
+              <p style="font-size:.8rem;color:var(--text3);margin-bottom:10px">Player instructions:</p>
+              <ol style="font-size:.82rem;color:var(--text2);padding-left:18px;line-height:2">
+                <li>Open CourtIQ player app</li>
+                <li>Go to Profile → Join a Team</li>
+                <li>Enter the code above</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- INVITE MODAL -->
+<div class="modal-overlay" id="inviteModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Invite a Player</h2>
+      <button class="modal-close" id="closeInviteModal">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:.87rem;color:var(--text2);margin-bottom:16px">Send your team code to the player so they can join from the CourtIQ player app.</p>
+      <div class="team-code-display" id="inviteCodeDisplay">—</div>
+      <button class="btn btn-ghost full-width" style="margin-top:10px" id="copyInviteCodeBtn">📋 Copy Code</button>
+      <div class="auth-divider" style="margin:16px 0">or generate a direct invite link</div>
+      <button class="btn btn-primary full-width" id="genLinkBtn">🔗 Generate Invite Link</button>
+      <div id="inviteLinkOut" style="display:none;margin-top:12px">
+        <div class="form-group"><label>Invite Link (expires in 7 days)</label>
+          <input type="text" id="inviteLinkField" class="form-input" readonly/>
+        </div>
+        <button class="btn btn-ghost full-width" id="copyInviteLinkBtn">📋 Copy Link</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LOADING OVERLAY -->
+<div id="loadingOverlay" class="loading-overlay">
+  <div class="loading-spinner"></div>
+  <div class="loading-text">Loading CourtIQ Coach…</div>
+</div>
+
+<script src="coach.js"></script>
+</body>
+</html>

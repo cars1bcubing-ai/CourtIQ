@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CourtIQ — Basketball Development</title>
+  <link rel="stylesheet" href="styles.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+</head>
+<body>
+
+  <!-- ========== AUTH SCREEN ========== -->
+  <div id="authScreen" class="auth-screen">
+    <div class="auth-bg-grid"></div>
+    <div class="auth-container">
+      <div class="auth-brand">
+        <span class="auth-logo-icon">🏀</span>
+        <span class="auth-logo-text">CourtIQ</span>
+        <p class="auth-tagline">Your personal basketball development platform</p>
+      </div>
+
+      <!-- Login Panel -->
+      <div class="auth-card" id="loginPanel">
+        <h2 class="auth-card-title">Welcome back</h2>
+        <p class="auth-card-sub">Sign in to your account</p>
+        <div class="form-group"><label>Email</label><input type="email" id="loginEmail" class="form-input" placeholder="you@example.com" autocomplete="email"/></div>
+        <div class="form-group"><label>Password</label>
+          <div class="pw-wrap"><input type="password" id="loginPassword" class="form-input" placeholder="••••••••" autocomplete="current-password"/><button class="pw-toggle" data-target="loginPassword">👁</button></div>
+        </div>
+        <div id="loginError" class="auth-error" style="display:none"></div>
+        <button class="btn btn-primary full-width" id="loginBtn">Sign In</button>
+        <p class="auth-switch">No account? <button class="auth-link" id="toRegister">Create one free →</button></p>
+      </div>
+
+      <!-- Register Panel -->
+      <div class="auth-card" id="registerPanel" style="display:none">
+        <h2 class="auth-card-title">Create account</h2>
+        <p class="auth-card-sub">Start your development journey</p>
+        <div class="form-grid">
+          <div class="form-group"><label>First Name</label><input type="text" id="regFirst" class="form-input" placeholder="Jordan"/></div>
+          <div class="form-group"><label>Last Name</label><input type="text" id="regLast" class="form-input" placeholder="Smith"/></div>
+        </div>
+        <div class="form-group"><label>Email</label><input type="email" id="regEmail" class="form-input" placeholder="you@example.com" autocomplete="email"/></div>
+        <div class="form-group"><label>Password</label>
+          <div class="pw-wrap"><input type="password" id="regPassword" class="form-input" placeholder="Min 6 characters"/><button class="pw-toggle" data-target="regPassword">👁</button></div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group"><label>Position</label>
+            <select id="regPosition" class="form-input">
+              <option value="PG">Point Guard</option><option value="SG">Shooting Guard</option>
+              <option value="SF">Small Forward</option><option value="PF">Power Forward</option><option value="C">Center</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Jersey #</label><input type="number" id="regJersey" class="form-input" placeholder="23" min="0" max="99"/></div>
+        </div>
+        <div id="regError" class="auth-error" style="display:none"></div>
+        <button class="btn btn-primary full-width" id="registerBtn">Create Account</button>
+        <p class="auth-switch">Already have an account? <button class="auth-link" id="toLogin">Sign in →</button></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== APP (hidden until logged in) ========== -->
+  <div id="appShell" style="display:none;width:100%;min-height:100vh;">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <span class="logo-icon">🏀</span>
+      <span class="logo-text">CourtIQ</span>
+    </div>
+    <nav class="sidebar-nav">
+      <button class="nav-item active" data-page="dashboard"><span class="nav-icon">⚡</span><span class="nav-label">Dashboard</span></button>
+      <button class="nav-item" data-page="training"><span class="nav-icon">📋</span><span class="nav-label">Training Plan</span></button>
+      <button class="nav-item" data-page="drills"><span class="nav-icon">🎯</span><span class="nav-label">Drills Library</span></button>
+      <button class="nav-item" data-page="gamelog"><span class="nav-icon">📊</span><span class="nav-label">Game Log</span></button>
+      <button class="nav-item" data-page="stats"><span class="nav-icon">📈</span><span class="nav-label">Stats</span></button>
+      <button class="nav-item" data-page="profile"><span class="nav-icon">👤</span><span class="nav-label">Profile</span></button>
+    </nav>
+
+    <!-- Team status chip — shown when on a team -->
+    <div id="sidebarTeamChip" style="display:none;margin:0 10px 8px;padding:9px 12px;background:#ff6b2b11;border:1px solid #ff6b2b33;border-radius:8px;cursor:pointer" onclick="openJoinTeamModal()">
+      <div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#ff6b2b;margin-bottom:2px">My Team</div>
+      <div style="font-size:.82rem;font-weight:600;color:#e8eaf2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="sidebarTeamName">—</div>
+    </div>
+
+    <!-- Join Team button — shown when NOT on a team -->
+    <div id="sidebarJoinTeamBtn" style="margin:0 10px 8px">
+      <button class="join-team-sidebar-btn" onclick="openJoinTeamModal()">
+        <span>🤝</span><span>Join a Team</span>
+      </button>
+    </div>
+
+    <!-- Coach Mode button — always visible -->
+    <div style="margin:0 10px 12px">
+      <a href="coach.html" class="coach-mode-btn">
+        <span>🏆</span><span>Coach Mode</span><span class="coach-mode-arrow">→</span>
+      </a>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="player-badge" id="playerBadge" style="cursor:pointer" onclick="showPage('profile')">
+        <div class="player-avatar" id="sidebarAvatar">PL</div>
+        <div class="player-info">
+          <span class="player-name" id="sidebarName">Player</span>
+          <span class="player-pos" id="sidebarPos">—</span>
+        </div>
+      </div>
+      <button class="btn-signout" id="signOutBtn" title="Sign out">⎋ Sign Out</button>
+    </div>
+  </aside>
+
+  <!-- MOBILE TOPBAR -->
+  <header class="topbar">
+    <button class="menu-toggle" id="menuToggle">☰</button>
+    <span class="topbar-title">CourtIQ</span>
+    <div class="topbar-avatar" id="topbarAvatar" onclick="showPage('profile')">PL</div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="main-content" id="mainContent">
+
+    <!-- ========== DASHBOARD ========== -->
+    <section class="page active" id="page-dashboard">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Dashboard</h1>
+          <p class="page-sub" id="dashGreeting">Welcome back. Let's work.</p>
+        </div>
+        <div class="header-date" id="headerDate"></div>
+      </div>
+      <div class="stat-cards" id="dashStatCards">
+        <div class="stat-card"><div class="stat-label">PPG</div><div class="stat-value" id="dashPPG">—</div></div>
+        <div class="stat-card"><div class="stat-label">APG</div><div class="stat-value" id="dashAPG">—</div></div>
+        <div class="stat-card"><div class="stat-label">RPG</div><div class="stat-value" id="dashRPG">—</div></div>
+        <div class="stat-card"><div class="stat-label">3PT%</div><div class="stat-value" id="dash3PT">—</div></div>
+        <div class="stat-card"><div class="stat-label">FG%</div><div class="stat-value" id="dashFG">—</div></div>
+        <div class="stat-card accent-card"><div class="stat-label">Games</div><div class="stat-value" id="dashGames">0</div></div>
+      </div>
+      <div class="overview-grid">
+        <div class="card">
+          <div class="card-header"><span>Training Progress</span></div>
+          <div class="card-body">
+            <div class="progress-label"><span id="planName">No active plan</span><span id="planPct">0%</span></div>
+            <div class="progress-bar"><div class="progress-fill" id="planProgress" style="width:0%"></div></div>
+            <p class="sub-text" id="planDays">Generate a training plan to get started</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span>Activity Summary</span></div>
+          <div class="card-body activity-summary">
+            <div class="activity-item"><span class="act-icon">✅</span><span>Drills Completed</span><span class="act-val" id="drillsCompleted">0</span></div>
+            <div class="activity-item"><span class="act-icon">🎮</span><span>Games Logged</span><span class="act-val" id="gamesLogged">0</span></div>
+            <div class="activity-item"><span class="act-icon">⭐</span><span>Saved Drills</span><span class="act-val" id="savedDrills">0</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span>Recent Games</span></div>
+          <div class="card-body" id="recentGames"><p class="empty-state">No games logged yet</p></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span>Scoring Trend</span></div>
+          <div class="card-body"><canvas id="dashTrendChart" height="120"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== TRAINING PLAN ========== -->
+    <section class="page" id="page-training">
+      <div class="page-header">
+        <div><h1 class="page-title">Training Plan</h1><p class="page-sub">Generate your personalized workout program</p></div>
+      </div>
+      <div class="two-col">
+        <div class="card generator-card">
+          <div class="card-header"><span>Plan Generator</span></div>
+          <div class="card-body">
+            <div class="form-grid">
+              <div class="form-group"><label>Height</label><input type="text" id="tHeight" placeholder="e.g. 6'2&quot;" class="form-input"/></div>
+              <div class="form-group"><label>Weight</label><input type="text" id="tWeight" placeholder="e.g. 185 lbs" class="form-input"/></div>
+              <div class="form-group"><label>Position</label>
+                <select id="tPosition" class="form-input">
+                  <option value="PG">Point Guard (PG)</option><option value="SG">Shooting Guard (SG)</option>
+                  <option value="SF">Small Forward (SF)</option><option value="PF">Power Forward (PF)</option><option value="C">Center (C)</option>
+                </select>
+              </div>
+              <div class="form-group"><label>Primary Goal</label>
+                <select id="tGoal" class="form-input">
+                  <option value="Shooting">🎯 Shooting</option><option value="Handles">🏀 Ball Handling</option>
+                  <option value="Finishing">🔥 Finishing</option><option value="Defense">🛡️ Defense</option><option value="Athleticism">⚡ Athleticism</option>
+                </select>
+              </div>
+              <div class="form-group"><label>Plan Length</label>
+                <select id="tLength" class="form-input"><option value="7">7 Days</option><option value="30">30 Days</option><option value="60">60 Days</option></select>
+              </div>
+              <div class="form-group"><label>Difficulty</label>
+                <select id="tDifficulty" class="form-input">
+                  <option value="Easy">🟢 Easy</option><option value="Normal">🟡 Normal</option>
+                  <option value="Hard">🟠 Hard</option><option value="Pro">🔴 Pro</option>
+                </select>
+              </div>
+            </div>
+            <button class="btn btn-primary full-width" id="generatePlanBtn">⚡ Generate Plan</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span>Active Plan</span><span id="activePlanBadge" class="badge"></span></div>
+          <div class="card-body" id="activePlanInfo"><p class="empty-state">No plan generated yet. Fill out the form and click Generate.</p></div>
+        </div>
+      </div>
+      <div id="planOutputArea"></div>
+    </section>
+
+    <!-- ========== DRILLS LIBRARY ========== -->
+    <section class="page" id="page-drills">
+      <div class="page-header">
+        <div><h1 class="page-title">Drills Library</h1><p class="page-sub">70+ basketball drills organized by skill</p></div>
+      </div>
+      <div class="drills-controls">
+        <input type="text" id="drillSearch" placeholder="🔍 Search drills…" class="form-input search-input"/>
+        <div class="filter-tabs" id="drillFilters">
+          <button class="filter-tab active" data-cat="All">All</button>
+          <button class="filter-tab" data-cat="Shooting">Shooting</button>
+          <button class="filter-tab" data-cat="Ball Handling">Handles</button>
+          <button class="filter-tab" data-cat="Finishing">Finishing</button>
+          <button class="filter-tab" data-cat="Defense">Defense</button>
+          <button class="filter-tab" data-cat="Passing">Passing</button>
+          <button class="filter-tab" data-cat="Footwork">Footwork</button>
+          <button class="filter-tab" data-cat="Conditioning">Conditioning</button>
+        </div>
+      </div>
+      <div class="drills-grid" id="drillsGrid"></div>
+    </section>
+
+    <!-- ========== GAME LOG ========== -->
+    <section class="page" id="page-gamelog">
+      <div class="page-header">
+        <div><h1 class="page-title">Game Log</h1><p class="page-sub">Track every game, every stat</p></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-ghost" id="openCsvModal">📥 Import CSV</button>
+          <button class="btn btn-primary" id="openGameModal">+ Add Game</button>
+        </div>
+      </div>
+      <div class="season-averages" id="seasonAverages">
+        <div class="avg-card"><span class="avg-label">PPG</span><span class="avg-val" id="avgPPG">—</span></div>
+        <div class="avg-card"><span class="avg-label">RPG</span><span class="avg-val" id="avgRPG">—</span></div>
+        <div class="avg-card"><span class="avg-label">APG</span><span class="avg-val" id="avgAPG">—</span></div>
+        <div class="avg-card"><span class="avg-label">SPG</span><span class="avg-val" id="avgSPG">—</span></div>
+        <div class="avg-card"><span class="avg-label">BPG</span><span class="avg-val" id="avgBPG">—</span></div>
+        <div class="avg-card"><span class="avg-label">FG%</span><span class="avg-val" id="avgFG">—</span></div>
+        <div class="avg-card"><span class="avg-label">3PT%</span><span class="avg-val" id="avg3PT">—</span></div>
+      </div>
+      <div class="games-list" id="gamesList"><p class="empty-state">No games logged. Hit "+ Add Game" to start tracking.</p></div>
+    </section>
+
+    <!-- ========== STATS ========== -->
+    <section class="page" id="page-stats">
+      <div class="page-header">
+        <div><h1 class="page-title">Stats Dashboard</h1><p class="page-sub">Season performance analytics</p></div>
+      </div>
+      <div class="stats-grid">
+        <div class="card full-span"><div class="card-header"><span>Scoring Trend (PPG)</span></div><div class="card-body"><canvas id="scoringChart" height="160"></canvas></div></div>
+        <div class="card"><div class="card-header"><span>Shooting Splits</span></div><div class="card-body"><canvas id="shootingChart" height="200"></canvas></div></div>
+        <div class="card"><div class="card-header"><span>Per Game Stats</span></div><div class="card-body" id="perGameTable"></div></div>
+        <div class="card"><div class="card-header"><span>Win / Loss Record</span></div><div class="card-body"><canvas id="winLossChart" height="200"></canvas></div></div>
+        <div class="card"><div class="card-header"><span>Best Game</span></div><div class="card-body" id="bestGameCard"><p class="empty-state">Log games to see best performance</p></div></div>
+      </div>
+    </section>
+
+    <!-- ========== PROFILE ========== -->
+    <section class="page" id="page-profile">
+      <div class="page-header">
+        <div><h1 class="page-title">My Profile</h1><p class="page-sub">Your player identity and settings</p></div>
+        <button class="btn btn-primary" id="saveProfileBtn">💾 Save Profile</button>
+      </div>
+
+      <div class="profile-layout">
+        <!-- Left: Avatar + card -->
+        <div class="profile-left">
+          <div class="card profile-avatar-card">
+            <div class="profile-avatar-wrap">
+              <div class="profile-avatar-circle" id="profileAvatarCircle">PL</div>
+              <label class="avatar-upload-btn" for="avatarUpload">📷 Change Photo</label>
+              <input type="file" id="avatarUpload" accept="image/*" style="display:none"/>
+            </div>
+            <div class="profile-jersey" id="profileJerseyDisplay">#—</div>
+            <div class="profile-name-display" id="profileNameDisplay">—</div>
+            <div class="profile-pos-display" id="profilePosDisplay">—</div>
+          </div>
+
+          <div class="card" style="margin-top:14px;">
+            <div class="card-header"><span>Account</span></div>
+            <div class="card-body">
+              <div class="plan-summary-item"><span>Email</span><span id="profileEmailDisplay" style="font-size:.8rem;color:var(--text3)">—</span></div>
+              <div class="plan-summary-item"><span>Member Since</span><span id="profileSinceDisplay" style="font-size:.8rem;color:var(--text3)">—</span></div>
+              <div style="margin-top:14px;display:flex;flex-direction:column;gap:8px;">
+                <button class="btn btn-ghost full-width" id="changePasswordBtn">🔒 Change Password</button>
+                <button class="btn btn-danger full-width" id="deleteAccountBtn">🗑️ Delete Account</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Team / Coach card -->
+          <div class="card" style="margin-top:14px;">
+            <div class="card-header"><span>My Team</span></div>
+            <div class="card-body" id="profileTeamCard">
+              <!-- filled by renderTeamStatus() -->
+            </div>
+          </div>
+
+          <!-- Coach portal link -->
+          <div class="card" style="margin-top:14px;background:linear-gradient(135deg,#3b82f611,#1d4ed808);border-color:#3b82f633;">
+            <div class="card-body" style="text-align:center;padding:18px;">
+              <div style="font-size:1.3rem;margin-bottom:6px">🏆</div>
+              <div style="font-weight:700;margin-bottom:4px;">Are you a coach?</div>
+              <p class="sub-text" style="margin-bottom:12px">Access the Coach Dashboard to manage your full roster, view all player stats, and track team progress.</p>
+              <a href="coach.html" class="btn btn-ghost full-width" style="color:#3b82f6;border-color:#3b82f633;text-decoration:none;justify-content:center;">Open Coach Dashboard →</a>
+            </div>
+          </div>
+
+          <!-- Recruiting Profile card -->
+          <div class="card" style="margin-top:14px;background:linear-gradient(135deg,#ff6b2b0a,#ff6b2b04);border-color:#ff6b2b33;">
+            <div class="card-header" style="border-color:#ff6b2b22"><span>🎓 Recruiting Profile</span></div>
+            <div class="card-body">
+              <p class="sub-text" style="margin-bottom:14px;line-height:1.6">Share a public profile page with college scouts, coaches, and recruiters. Shows your stats, highlights, bio, and film.</p>
+
+              <!-- Visibility toggle -->
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding:10px 12px;background:var(--bg3);border-radius:var(--radius-sm);border:1px solid var(--border)">
+                <div>
+                  <div style="font-size:.82rem;font-weight:600;color:var(--text)">Public Profile</div>
+                  <div style="font-size:.72rem;color:var(--text3)" id="profileVisLabel">Off — not visible to scouts</div>
+                </div>
+                <label class="toggle-switch" title="Make profile public">
+                  <input type="checkbox" id="profilePublicToggle" onchange="toggleProfileVisibility(this.checked)"/>
+                  <span class="toggle-track"></span>
+                </label>
+              </div>
+
+              <div id="recruitingLinkSection" style="display:none">
+                <div style="background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 12px;font-family:'JetBrains Mono',monospace;font-size:.72rem;color:var(--text2);word-break:break-all;margin-bottom:10px" id="recruitingLinkDisplay">—</div>
+                <div style="display:flex;gap:8px">
+                  <button class="btn btn-primary" style="flex:1" id="copyRecruitingLink">🔗 Copy Link</button>
+                  <button class="btn btn-ghost" id="previewRecruitingProfile">👁 Preview</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Edit form -->
+        <div class="profile-right">
+          <div class="card">
+            <div class="card-header"><span>Player Info</span></div>
+            <div class="card-body">
+              <div class="form-grid">
+                <div class="form-group"><label>First Name</label><input type="text" id="pfFirst" class="form-input" placeholder="Jordan"/></div>
+                <div class="form-group"><label>Last Name</label><input type="text" id="pfLast" class="form-input" placeholder="Smith"/></div>
+                <div class="form-group"><label>Jersey Number</label><input type="number" id="pfJersey" class="form-input" placeholder="23" min="0" max="99"/></div>
+                <div class="form-group"><label>Position</label>
+                  <select id="pfPosition" class="form-input">
+                    <option value="PG">Point Guard (PG)</option><option value="SG">Shooting Guard (SG)</option>
+                    <option value="SF">Small Forward (SF)</option><option value="PF">Power Forward (PF)</option><option value="C">Center (C)</option>
+                  </select>
+                </div>
+                <div class="form-group"><label>Height</label><input type="text" id="pfHeight" class="form-input" placeholder="6'2&quot;"/></div>
+                <div class="form-group"><label>Weight</label><input type="text" id="pfWeight" class="form-input" placeholder="185 lbs"/></div>
+                <div class="form-group"><label>School / Team</label><input type="text" id="pfTeam" class="form-input" placeholder="Lincoln High School"/></div>
+                <div class="form-group"><label>City / State</label><input type="text" id="pfCity" class="form-input" placeholder="Chicago, IL"/></div>
+              </div>
+              <div class="form-group"><label>Bio</label><textarea id="pfBio" class="form-input" rows="3" placeholder="Tell us about yourself as a player…"></textarea></div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:14px;">
+            <div class="card-header"><span>Goals & Development</span></div>
+            <div class="card-body">
+              <div class="form-grid">
+                <div class="form-group"><label>Primary Goal</label>
+                  <select id="pfGoal" class="form-input">
+                    <option value="">Select a goal</option>
+                    <option value="Go Pro">🏆 Go Pro</option><option value="D1 College">🎓 D1 College</option>
+                    <option value="D2/D3 College">🎓 D2/D3 College</option><option value="Varsity Starter">⭐ Varsity Starter</option>
+                    <option value="Make the Team">🏀 Make the Team</option><option value="Improve Skills">📈 Improve Skills</option>
+                  </select>
+                </div>
+                <div class="form-group"><label>Dominant Hand</label>
+                  <select id="pfHand" class="form-input">
+                    <option value="Right">Right</option><option value="Left">Left</option><option value="Both">Both (Ambidextrous)</option>
+                  </select>
+                </div>
+                <div class="form-group"><label>Years Playing</label><input type="number" id="pfYears" class="form-input" placeholder="5" min="0" max="30"/></div>
+                <div class="form-group"><label>Grad Year</label><input type="number" id="pfGradYear" class="form-input" placeholder="2026" min="2024" max="2035"/></div>
+              </div>
+              <div class="form-group"><label>Strengths (comma-separated)</label><input type="text" id="pfStrengths" class="form-input" placeholder="Shooting, Leadership, IQ"/></div>
+              <div class="form-group"><label>Areas to Improve</label><input type="text" id="pfWeaknesses" class="form-input" placeholder="Handles, Athleticism"/></div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:14px;">
+            <div class="card-header"><span>Social / Recruiting Links</span></div>
+            <div class="card-body">
+              <div class="form-grid">
+                <div class="form-group"><label>Hudl Profile</label><input type="url" id="pfHudl" class="form-input" placeholder="https://hudl.com/…"/></div>
+                <div class="form-group"><label>Instagram</label><input type="text" id="pfInsta" class="form-input" placeholder="@handle"/></div>
+                <div class="form-group"><label>Twitter / X</label><input type="text" id="pfTwitter" class="form-input" placeholder="@handle"/></div>
+                <div class="form-group"><label>MaxPreps / Other</label><input type="url" id="pfMaxpreps" class="form-input" placeholder="https://…"/></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main><!-- end main-content -->
+
+  <!-- GAME MODAL -->
+  <div class="modal-overlay" id="gameModal">
+    <div class="modal">
+      <div class="modal-header"><h2>Log a Game</h2><button class="modal-close" id="closeGameModal">✕</button></div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-group"><label>Opponent</label><input type="text" id="gOpponent" class="form-input" placeholder="Team name"/></div>
+          <div class="form-group"><label>Date</label><input type="date" id="gDate" class="form-input"/></div>
+          <div class="form-group"><label>Result</label><select id="gResult" class="form-input"><option value="W">Win ✅</option><option value="L">Loss ❌</option></select></div>
+          <div class="form-group"><label>Score (e.g. 78-72)</label><input type="text" id="gScore" class="form-input" placeholder="Your score - Their score"/></div>
+        </div>
+        <div class="modal-section-title">Stats</div>
+        <div class="form-grid three-col">
+          <div class="form-group"><label>Points</label><input type="number" id="gPTS" class="form-input" placeholder="0" min="0"/></div>
+          <div class="form-group"><label>Rebounds</label><input type="number" id="gREB" class="form-input" placeholder="0" min="0"/></div>
+          <div class="form-group"><label>Assists</label><input type="number" id="gAST" class="form-input" placeholder="0" min="0"/></div>
+          <div class="form-group"><label>Steals</label><input type="number" id="gSTL" class="form-input" placeholder="0" min="0"/></div>
+          <div class="form-group"><label>Blocks</label><input type="number" id="gBLK" class="form-input" placeholder="0" min="0"/></div>
+          <div class="form-group"><label>Turnovers</label><input type="number" id="gTO" class="form-input" placeholder="0" min="0"/></div>
+          <div class="form-group"><label>FGM</label><input type="number" id="gFGM" class="form-input" placeholder="0" min="0"/></div>
+          <div class="form-group"><label>FGA</label><input type="number" id="gFGA" class="form-input" placeholder="0" min="0"/></div>
+          <div class="form-group"><label>3PM</label><input type="number" id="g3PM" class="form-input" placeholder="0" min="0"/></div>
+          <div class="form-group"><label>3PA</label><input type="number" id="g3PA" class="form-input" placeholder="0" min="0"/></div>
+          <div class="form-group"><label>FTM</label><input type="number" id="gFTM" class="form-input" placeholder="0" min="0"/></div>
+          <div class="form-group"><label>FTA</label><input type="number" id="gFTA" class="form-input" placeholder="0" min="0"/></div>
+        </div>
+        <div class="form-group"><label>Film Link</label><input type="url" id="gFilm" class="form-input" placeholder="https://…"/></div>
+        <div class="form-group"><label>Notes</label><textarea id="gNotes" class="form-input" rows="3" placeholder="Game notes…"></textarea></div>
+        <button class="btn btn-primary full-width" id="saveGameBtn">💾 Save Game</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DRILL DETAIL MODAL -->
+  <div class="modal-overlay" id="drillModal">
+    <div class="modal modal-wide">
+      <div class="modal-header"><h2 id="drillModalTitle">Drill Name</h2><button class="modal-close" id="closeDrillModal">✕</button></div>
+      <div class="modal-body" id="drillModalBody"></div>
+    </div>
+  </div>
+
+  <!-- GAME DETAIL MODAL -->
+  <div class="modal-overlay" id="gameDetailModal">
+    <div class="modal modal-wide">
+      <div class="modal-header"><h2 id="gameDetailTitle">Game Detail</h2><button class="modal-close" id="closeGameDetailModal">✕</button></div>
+      <div class="modal-body" id="gameDetailBody"></div>
+    </div>
+  </div>
+
+  <!-- CSV IMPORT MODAL -->
+  <div class="modal-overlay" id="csvModal">
+    <div class="modal modal-wide">
+      <div class="modal-header"><h2>📥 Import Stats from CSV</h2><button class="modal-close" id="closeCsvModal">✕</button></div>
+      <div class="modal-body">
+        <div class="csv-step" id="csvStep1">
+          <div class="modal-section-title">Import Type</div>
+          <div class="import-type-grid">
+            <button class="import-type-card active" data-type="single"><span class="import-type-icon">🏀</span><span class="import-type-label">Single Game</span><span class="import-type-desc">One game's box score</span></button>
+            <button class="import-type-card" data-type="tournament"><span class="import-type-icon">🏆</span><span class="import-type-label">Tournament</span><span class="import-type-desc">Multiple games, one event</span></button>
+            <button class="import-type-card" data-type="season"><span class="import-type-icon">📅</span><span class="import-type-label">Full Season</span><span class="import-type-desc">All games, entire season</span></button>
+          </div>
+          <div class="modal-section-title" style="margin-top:18px">Upload CSV File</div>
+          <div class="csv-drop-zone" id="csvDropZone">
+            <div class="csv-drop-icon">📄</div>
+            <div class="csv-drop-text">Drag & drop your CSV here</div>
+            <div class="csv-drop-sub">or click to browse</div>
+            <input type="file" id="csvFileInput" accept=".csv,.tsv,.txt" style="display:none"/>
+          </div>
+          <div class="modal-section-title" style="margin-top:18px">Hudl Column Mapping</div>
+          <p style="font-size:.82rem;color:var(--text2);margin-bottom:12px">CourtIQ auto-detects Hudl exports. Map manually if needed.</p>
+          <div id="columnMapArea" style="display:none"><div class="col-map-grid" id="colMapGrid"></div></div>
+          <div class="csv-format-hint">
+            <div class="hint-title">📋 Supported Hudl Column Names</div>
+            <div class="hint-body">
+              <span class="hint-tag">Date</span><span class="hint-tag">Opponent</span><span class="hint-tag">Result / W/L</span>
+              <span class="hint-tag">PTS / Points</span><span class="hint-tag">REB / Rebounds</span><span class="hint-tag">AST / Assists</span>
+              <span class="hint-tag">STL / Steals</span><span class="hint-tag">BLK / Blocks</span><span class="hint-tag">TO / Turnovers</span>
+              <span class="hint-tag">FGM / FGA</span><span class="hint-tag">3PM / 3PA</span><span class="hint-tag">FTM / FTA</span>
+            </div>
+          </div>
+        </div>
+        <div class="csv-step" id="csvStep2" style="display:none">
+          <div class="csv-preview-header">
+            <div><div class="modal-section-title" style="margin:0">Import Preview</div><p id="csvPreviewSub" style="font-size:.82rem;color:var(--text2);margin-top:3px"></p></div>
+            <button class="btn btn-ghost btn-sm" id="csvBackBtn">← Back</button>
+          </div>
+          <div id="csvPreviewTable" class="csv-table-wrap"></div>
+          <div id="csvWarnings" class="csv-warnings"></div>
+        </div>
+        <div class="csv-actions">
+          <div id="csvStatus" class="csv-status"></div>
+          <div style="display:flex;gap:10px;">
+            <button class="btn btn-ghost" id="csvDownloadTemplate">⬇ Download Template</button>
+            <button class="btn btn-primary" id="csvImportBtn" disabled>Import Games</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DAY DETAIL MODAL -->
+  <div class="modal-overlay" id="dayModal">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <div><h2 id="dayModalTitle">Day 1 Workout</h2><p id="dayModalSub" style="font-size:.8rem;color:var(--text2);margin-top:3px"></p></div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="btn btn-primary btn-sm" id="dayCompleteBtn">✅ Complete Day</button>
+          <button class="modal-close" id="closeDayModal">✕</button>
+        </div>
+      </div>
+      <div class="modal-body" id="dayModalBody"></div>
+    </div>
+  </div>
+
+  <!-- CHANGE PASSWORD MODAL -->
+  <div class="modal-overlay" id="changePwModal">
+    <div class="modal" style="max-width:400px">
+      <div class="modal-header"><h2>Change Password</h2><button class="modal-close" id="closeChangePwModal">✕</button></div>
+      <div class="modal-body">
+        <div class="form-group"><label>Current Password</label><div class="pw-wrap"><input type="password" id="cpCurrent" class="form-input" placeholder="••••••••"/><button class="pw-toggle" data-target="cpCurrent">👁</button></div></div>
+        <div class="form-group"><label>New Password</label><div class="pw-wrap"><input type="password" id="cpNew" class="form-input" placeholder="Min 6 characters"/><button class="pw-toggle" data-target="cpNew">👁</button></div></div>
+        <div class="form-group"><label>Confirm New Password</label><div class="pw-wrap"><input type="password" id="cpConfirm" class="form-input" placeholder="Re-enter new password"/><button class="pw-toggle" data-target="cpConfirm">👁</button></div></div>
+        <div id="changePwError" class="auth-error" style="display:none"></div>
+        <button class="btn btn-primary full-width" id="changePwBtn" style="margin-top:8px">Update Password</button>
+      </div>
+    </div>
+  </div>
+
+  </div><!-- end appShell -->
+
+  <!-- JOIN TEAM MODAL -->
+  <div class="modal-overlay" id="joinTeamModal">
+    <div class="modal" style="max-width:420px">
+      <div class="modal-header">
+        <h2 id="joinTeamModalTitle">🤝 Join a Team</h2>
+        <button class="modal-close" id="closeJoinTeamModal">✕</button>
+      </div>
+      <div class="modal-body" id="joinTeamModalBody">
+
+        <!-- State: not on a team -->
+        <div id="jtNotOnTeam">
+          <p style="font-size:.86rem;color:var(--text2);margin-bottom:18px;line-height:1.6">
+            Enter your coach's 6-character team code to connect your stats and training data directly to their dashboard.
+          </p>
+          <div class="form-group">
+            <label>Team Code</label>
+            <input type="text" id="jtCodeInput" class="form-input"
+              placeholder="e.g. ABC123"
+              maxlength="8"
+              style="text-transform:uppercase;letter-spacing:.15em;font-family:'JetBrains Mono',monospace;font-size:1.1rem;text-align:center"/>
+          </div>
+          <div id="jtError" style="font-size:.8rem;color:var(--red);margin-bottom:10px;display:none;padding:8px 10px;background:#ef444411;border-radius:6px;border:1px solid #ef444433"></div>
+          <button class="btn btn-primary full-width" id="jtJoinBtn">Join Team</button>
+          <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
+            <p style="font-size:.75rem;color:var(--text3);text-align:center">Don't have a code? Ask your coach to share it from their <strong style="color:var(--blue)">Coach Dashboard → Settings</strong>.</p>
+          </div>
+        </div>
+
+        <!-- State: on a team -->
+        <div id="jtOnTeam" style="display:none">
+          <div style="text-align:center;padding:10px 0 18px">
+            <div style="font-size:2.2rem;margin-bottom:8px">✅</div>
+            <div style="font-size:1rem;font-weight:700;margin-bottom:4px">Connected to a Team</div>
+            <div style="font-size:.85rem;color:var(--text2)">Your stats are syncing to your coach's dashboard</div>
+          </div>
+          <div style="background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-bottom:16px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+              <span style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text3)">Team</span>
+              <span style="font-weight:700;color:var(--accent)" id="jtTeamNameDisplay">—</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text3)">Status</span>
+              <span style="color:var(--green);font-weight:600;font-size:.85rem">🟢 Live sync active</span>
+            </div>
+          </div>
+          <button class="btn btn-ghost full-width" id="jtLeaveBtn" style="color:var(--red);border-color:#ef444433">Leave Team</button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase SDK (for player app — team joining + coach feedback) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script>
+    // Same project as coach.html
+    const _fbConfig = {
+      apiKey:            "AIzaSyBeXkhsE0_n9v3wkfvBCGbkl0Qf5Pk9A1c",
+      authDomain:        "courtiq-ca946.firebaseapp.com",
+      projectId:         "courtiq-ca946",
+      storageBucket:     "courtiq-ca946.firebasestorage.app",
+      messagingSenderId: "949340836985",
+      appId:             "1:949340836985:web:946f148db7cf8e064ef0a8",
+    };
+    try {
+      if (!firebase.apps.length) firebase.initializeApp(_fbConfig);
+      window._fbDb = firebase.firestore();
+    } catch(e) { console.warn('Firebase not available in player app:', e); }
+  </script>
+
+  <script src="script.js"></script>
+</body>
+</html>

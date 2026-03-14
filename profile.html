@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CourtIQ — Recruiting Profile</title>
+  <meta name="description" content="Basketball recruiting profile powered by CourtIQ"/>
+
+  <!-- Open Graph for sharing previews -->
+  <meta property="og:type"        content="profile"/>
+  <meta property="og:site_name"   content="CourtIQ"/>
+  <meta property="og:title"       id="ogTitle"       content="Basketball Recruiting Profile"/>
+  <meta property="og:description" id="ogDesc"        content="View this player's stats, highlights, and recruiting info on CourtIQ."/>
+
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root {
+      --bg:        #0d0f14;
+      --bg2:       #141720;
+      --bg3:       #1c2030;
+      --card:      #181c27;
+      --border:    #252a3a;
+      --accent:    #ff6b2b;
+      --accent2:   #ff8c55;
+      --blue:      #3b82f6;
+      --green:     #22c55e;
+      --red:       #ef4444;
+      --yellow:    #f59e0b;
+      --text:      #e8eaf2;
+      --text2:     #8892aa;
+      --text3:     #525d78;
+      --radius:    12px;
+      --radius-sm: 8px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* ---- LOADING / ERROR ---- */
+    #loadingScreen {
+      min-height: 100vh; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 14px;
+    }
+    .spinner {
+      width: 40px; height: 40px; border: 3px solid var(--border);
+      border-top-color: var(--accent); border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #errorScreen {
+      min-height: 100vh; display: none; flex-direction: column;
+      align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center;
+    }
+    .err-icon { font-size: 3rem; }
+    .err-title { font-family: 'Bebas Neue', sans-serif; font-size: 2rem; color: var(--accent); }
+    .err-sub   { color: var(--text2); font-size: .9rem; max-width: 340px; line-height: 1.6; }
+
+    /* ---- TOP NAV ---- */
+    .top-nav {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(13,15,20,.92); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .nav-logo {
+      font-family: 'Bebas Neue', sans-serif; font-size: 1.4rem;
+      color: var(--accent); letter-spacing: .06em; text-decoration: none;
+    }
+    .nav-actions { display: flex; gap: 10px; align-items: center; }
+    .nav-badge {
+      font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em;
+      background: var(--accent-dim, #ff6b2b22); color: var(--accent);
+      border: 1px solid var(--accent); border-radius: 20px; padding: 3px 10px;
+    }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 16px; border: none; border-radius: var(--radius-sm);
+      font-family: 'DM Sans', sans-serif; font-size: .82rem; font-weight: 600;
+      cursor: pointer; transition: all .18s ease; text-decoration: none;
+    }
+    .btn-primary { background: linear-gradient(135deg,var(--accent),#e85520); color: #fff; }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 16px #ff6b2b44; }
+    .btn-ghost {
+      background: var(--bg3); border: 1px solid var(--border); color: var(--text2);
+    }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--text); }
+
+    /* ---- PAGE WRAPPER ---- */
+    #profilePage { display: none; max-width: 900px; margin: 0 auto; padding: 32px 20px 60px; }
+
+    /* ---- HERO ---- */
+    .hero {
+      background: linear-gradient(135deg, var(--bg2) 0%, var(--bg3) 100%);
+      border: 1px solid var(--border); border-radius: 20px;
+      padding: 36px 36px 28px; margin-bottom: 20px;
+      position: relative; overflow: hidden;
+    }
+    .hero::before {
+      content: ''; position: absolute; top: -60px; right: -60px;
+      width: 240px; height: 240px; border-radius: 50%;
+      background: radial-gradient(circle, #ff6b2b0a 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .hero-inner { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+    .hero-avatar {
+      width: 100px; height: 100px; border-radius: 50%; flex-shrink: 0;
+      background: linear-gradient(135deg, var(--accent), #e85520);
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Bebas Neue', sans-serif; font-size: 2.4rem;
+      color: #fff; border: 3px solid var(--accent);
+      box-shadow: 0 0 0 6px #ff6b2b18;
+      overflow: hidden;
+    }
+    .hero-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+    .hero-info { flex: 1; min-width: 200px; }
+    .hero-name {
+      font-family: 'Bebas Neue', sans-serif; font-size: 2.8rem;
+      line-height: 1; letter-spacing: .04em; margin-bottom: 6px;
+    }
+    .hero-pos-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .hero-pos {
+      font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+      background: var(--accent-dim, #ff6b2b22); color: var(--accent);
+      border: 1px solid #ff6b2b44; border-radius: 6px; padding: 3px 10px;
+    }
+    .hero-school { color: var(--text2); font-size: .9rem; }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 14px; font-size: .82rem; color: var(--text2); }
+    .hero-meta span { display: flex; align-items: center; gap: 5px; }
+    .hero-meta strong { color: var(--text); }
+    .hero-right { text-align: center; }
+    .hero-jersey {
+      font-family: 'Bebas Neue', sans-serif; font-size: 4.5rem; color: var(--accent);
+      line-height: 1; text-shadow: 0 0 30px #ff6b2b44;
+    }
+    .hero-jersey-label { font-size: .65rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--text3); }
+
+    /* ---- GOAL BANNER ---- */
+    .goal-banner {
+      background: linear-gradient(90deg, #ff6b2b18, #ff6b2b08);
+      border: 1px solid #ff6b2b33; border-radius: var(--radius);
+      padding: 12px 18px; margin-top: 18px;
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .goal-label { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--text3); }
+    .goal-value { font-weight: 700; color: var(--accent); font-size: .92rem; }
+
+    /* ---- STAT CARDS ---- */
+    .section-title {
+      font-family: 'Bebas Neue', sans-serif; font-size: 1.2rem; letter-spacing: .06em;
+      color: var(--text2); margin-bottom: 12px; display: flex; align-items: center; gap: 8px;
+    }
+    .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    .stat-row {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 10px; margin-bottom: 24px;
+    }
+    .stat-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 16px 12px; text-align: center; transition: border-color .18s ease;
+    }
+    .stat-card:hover { border-color: var(--accent); }
+    .stat-card.highlight { border-color: var(--accent); background: #ff6b2b0a; }
+    .stat-val {
+      font-family: 'Bebas Neue', sans-serif; font-size: 2rem; color: var(--text); line-height: 1;
+    }
+    .stat-val.accent { color: var(--accent); }
+    .stat-lbl { font-size: .65rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--text3); margin-top: 4px; }
+
+    /* ---- TWO COL ---- */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+    }
+    .card-head {
+      padding: 11px 16px; border-bottom: 1px solid var(--border);
+      font-size: .72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .07em; color: var(--text3);
+    }
+    .card-body { padding: 16px; }
+
+    /* ---- PHYSICAL INFO ---- */
+    .info-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 0; border-bottom: 1px solid var(--border); font-size: .86rem;
+    }
+    .info-row:last-child { border-bottom: none; }
+    .info-row .lbl { color: var(--text2); }
+    .info-row .val { font-weight: 600; color: var(--text); }
+
+    /* ---- BIO ---- */
+    .bio-text {
+      font-size: .88rem; color: var(--text2); line-height: 1.7;
+    }
+
+    /* ---- STRENGTH TAGS ---- */
+    .tags-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tag {
+      font-size: .75rem; font-weight: 600; padding: 4px 12px; border-radius: 20px;
+      background: var(--bg3); border: 1px solid var(--border); color: var(--text2);
+    }
+    .tag.strength { background: #22c55e11; border-color: #22c55e44; color: var(--green); }
+    .tag.improve  { background: #f59e0b11; border-color: #f59e0b44; color: var(--yellow); }
+
+    /* ---- GAMES TABLE ---- */
+    .table-wrap { overflow-x: auto; margin-bottom: 24px; }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      background: var(--bg3); color: var(--text3); padding: 9px 14px;
+      text-align: left; font-size: .68rem; text-transform: uppercase; letter-spacing: .06em;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 10px 14px; border-bottom: 1px solid var(--border);
+      font-size: .84rem; color: var(--text2);
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: var(--bg3); }
+    .res-W { color: var(--green); font-weight: 700; }
+    .res-L { color: var(--red);   font-weight: 700; }
+    td strong { color: var(--text); font-weight: 600; }
+
+    /* ---- FILM CTA ---- */
+    .film-cta {
+      background: linear-gradient(135deg, var(--bg2), var(--bg3));
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 22px 24px; margin-bottom: 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    }
+    .film-cta-left { display: flex; align-items: center; gap: 14px; }
+    .film-icon { font-size: 2rem; }
+    .film-title { font-weight: 700; font-size: 1rem; margin-bottom: 2px; }
+    .film-sub   { font-size: .82rem; color: var(--text2); }
+
+    /* ---- SOCIAL LINKS ---- */
+    .social-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    .social-link {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 8px 14px; border-radius: var(--radius-sm);
+      background: var(--bg3); border: 1px solid var(--border);
+      color: var(--text2); text-decoration: none; font-size: .82rem; font-weight: 500;
+      transition: all .18s ease;
+    }
+    .social-link:hover { border-color: var(--accent); color: var(--text); }
+
+    /* ---- CONTACT BANNER ---- */
+    .contact-banner {
+      background: linear-gradient(135deg, #ff6b2b18, #ff6b2b08);
+      border: 1px solid #ff6b2b33; border-radius: var(--radius);
+      padding: 20px 24px; margin-bottom: 24px; text-align: center;
+    }
+    .contact-banner h3 { font-family: 'Bebas Neue', sans-serif; font-size: 1.4rem; letter-spacing: .05em; margin-bottom: 6px; }
+    .contact-banner p  { font-size: .84rem; color: var(--text2); margin-bottom: 14px; }
+
+    /* ---- PRINT BUTTON ---- */
+    .print-bar {
+      display: flex; justify-content: flex-end; gap: 10px; margin-bottom: 20px; flex-wrap: wrap;
+    }
+
+    /* ---- FOOTER ---- */
+    .footer {
+      border-top: 1px solid var(--border); padding: 24px 20px;
+      text-align: center; margin-top: 20px;
+    }
+    .footer-logo { font-family: 'Bebas Neue', sans-serif; font-size: 1.2rem; color: var(--accent); letter-spacing: .06em; }
+    .footer-sub  { font-size: .75rem; color: var(--text3); margin-top: 4px; }
+    .footer-sub a { color: var(--accent); text-decoration: none; }
+
+    /* ---- PROGRESS BARS (for stat viz) ---- */
+    .stat-bar-row { display: flex; flex-direction: column; gap: 10px; }
+    .stat-bar-item {}
+    .stat-bar-top  { display: flex; justify-content: space-between; font-size: .78rem; margin-bottom: 5px; }
+    .stat-bar-lbl  { color: var(--text2); font-weight: 500; }
+    .stat-bar-val  { font-family: 'JetBrains Mono', monospace; font-weight: 700; color: var(--text); font-size: .75rem; }
+    .stat-bar-bg   { height: 6px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+    .stat-bar-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .8s ease; }
+
+    /* ---- RESPONSIVE ---- */
+    @media (max-width: 640px) {
+      .hero { padding: 22px 18px; }
+      .hero-name { font-size: 2rem; }
+      .two-col { grid-template-columns: 1fr; }
+      .stat-row { grid-template-columns: repeat(3, 1fr); }
+      #profilePage { padding: 20px 12px 40px; }
+    }
+    @media print {
+      .top-nav, .print-bar, .contact-banner, .footer { display: none !important; }
+      body { background: #fff; color: #000; }
+      .hero, .card { border: 1px solid #ddd; background: #fff; }
+      .stat-val, .hero-name { color: #000; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- TOP NAV -->
+<nav class="top-nav">
+  <a class="nav-logo" href="index.html">🏀 CourtIQ</a>
+  <div class="nav-actions">
+    <span class="nav-badge">Recruiting Profile</span>
+    <button class="btn btn-ghost" onclick="window.print()">🖨 Print / PDF</button>
+  </div>
+</nav>
+
+<!-- LOADING -->
+<div id="loadingScreen">
+  <div class="spinner"></div>
+  <div style="font-size:.85rem;color:var(--text2)">Loading recruiting profile…</div>
+</div>
+
+<!-- ERROR -->
+<div id="errorScreen">
+  <div class="err-icon">🏀</div>
+  <div class="err-title">Profile Not Found</div>
+  <div class="err-sub" id="errorMsg">This recruiting profile doesn't exist or hasn't been made public yet.</div>
+  <a href="index.html" class="btn btn-primary" style="margin-top:8px">Go to CourtIQ →</a>
+</div>
+
+<!-- PROFILE PAGE -->
+<div id="profilePage">
+
+  <!-- Print/share bar -->
+  <div class="print-bar">
+    <button class="btn btn-ghost" id="copyLinkBtn">🔗 Copy Link</button>
+    <button class="btn btn-ghost" onclick="window.print()">🖨 Print / Save PDF</button>
+  </div>
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-inner">
+      <div class="hero-avatar" id="heroAvatar">??</div>
+      <div class="hero-info">
+        <div class="hero-name" id="heroName">—</div>
+        <div class="hero-pos-row">
+          <span class="hero-pos" id="heroPos">—</span>
+          <span class="hero-school" id="heroSchool"></span>
+        </div>
+        <div class="hero-meta" id="heroMeta"></div>
+        <!-- Goal banner inside hero -->
+        <div class="goal-banner" id="goalBanner" style="display:none">
+          <span class="goal-label">Goal</span>
+          <span class="goal-value" id="goalValue">—</span>
+        </div>
+      </div>
+      <div class="hero-right">
+        <div class="hero-jersey" id="heroJersey">#—</div>
+        <div class="hero-jersey-label">Jersey</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SEASON STATS -->
+  <div class="section-title">Season Averages</div>
+  <div class="stat-row" id="statRow">
+    <div class="stat-card highlight"><div class="stat-val accent" id="sPPG">—</div><div class="stat-lbl">PPG</div></div>
+    <div class="stat-card"><div class="stat-val" id="sRPG">—</div><div class="stat-lbl">RPG</div></div>
+    <div class="stat-card"><div class="stat-val" id="sAPG">—</div><div class="stat-lbl">APG</div></div>
+    <div class="stat-card"><div class="stat-val" id="sSPG">—</div><div class="stat-lbl">SPG</div></div>
+    <div class="stat-card"><div class="stat-val" id="sBPG">—</div><div class="stat-lbl">BPG</div></div>
+    <div class="stat-card"><div class="stat-val" id="sFG">—</div><div class="stat-lbl">FG%</div></div>
+    <div class="stat-card"><div class="stat-val" id="s3P">—</div><div class="stat-lbl">3PT%</div></div>
+  </div>
+
+  <!-- RECORD -->
+  <div class="two-col" id="recordSection">
+    <div class="card">
+      <div class="card-head">Win / Loss Record</div>
+      <div class="card-body" style="display:flex;align-items:center;gap:20px">
+        <div style="text-align:center">
+          <div style="font-family:'Bebas Neue',sans-serif;font-size:2.8rem;color:var(--green)" id="recWins">0</div>
+          <div style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text3)">Wins</div>
+        </div>
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:2rem;color:var(--text3)">—</div>
+        <div style="text-align:center">
+          <div style="font-family:'Bebas Neue',sans-serif;font-size:2.8rem;color:var(--red)" id="recLosses">0</div>
+          <div style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text3)">Losses</div>
+        </div>
+        <div style="flex:1" id="recGames"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">Shooting Breakdown</div>
+      <div class="card-body">
+        <div class="stat-bar-row" id="shootingBars"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHYSICAL + BIO -->
+  <div class="two-col">
+    <div class="card">
+      <div class="card-head">Physical Profile</div>
+      <div class="card-body" id="physicalInfo"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">About</div>
+      <div class="card-body">
+        <p class="bio-text" id="bioText">—</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- STRENGTHS + TRAINING -->
+  <div class="two-col" id="strengthsSection">
+    <div class="card">
+      <div class="card-head">Strengths</div>
+      <div class="card-body"><div class="tags-wrap" id="strengthTags"></div></div>
+    </div>
+    <div class="card">
+      <div class="card-head">Working On</div>
+      <div class="card-body"><div class="tags-wrap" id="improveTags"></div></div>
+    </div>
+  </div>
+
+  <!-- TRAINING PLAN PROGRESS (if active) -->
+  <div id="trainingSection" style="display:none;margin-bottom:24px">
+    <div class="section-title">Training Progress</div>
+    <div class="card">
+      <div class="card-body" id="trainingBody"></div>
+    </div>
+  </div>
+
+  <!-- FILM CTA -->
+  <div class="film-cta" id="filmCta" style="display:none">
+    <div class="film-cta-left">
+      <div class="film-icon">🎬</div>
+      <div>
+        <div class="film-title">Highlight Film</div>
+        <div class="film-sub" id="filmUrl">—</div>
+      </div>
+    </div>
+    <a href="#" id="filmLink" target="_blank" rel="noopener" class="btn btn-primary">Watch Film →</a>
+  </div>
+
+  <!-- RECENT GAMES -->
+  <div id="gamesSection" style="display:none">
+    <div class="section-title">Recent Games</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th><th>Opponent</th><th>Result</th>
+            <th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>FGM/A</th><th>3PM/A</th>
+          </tr>
+        </thead>
+        <tbody id="gamesBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SOCIAL / LINKS -->
+  <div id="socialSection" style="display:none;margin-bottom:24px">
+    <div class="section-title">Links</div>
+    <div class="social-row" id="socialRow"></div>
+  </div>
+
+  <!-- CONTACT CTA -->
+  <div class="contact-banner">
+    <h3>Interested in This Player?</h3>
+    <p>Connect through their social links above, or reach out to their coach / school directly.</p>
+    <a href="index.html" class="btn btn-primary">Create Your Own Profile on CourtIQ →</a>
+  </div>
+
+</div><!-- end profilePage -->
+
+<footer class="footer">
+  <div class="footer-logo">🏀 CourtIQ</div>
+  <div class="footer-sub">Basketball development platform · <a href="index.html">Sign up free</a></div>
+</footer>
+
+<script>
+// =====================
+// Firebase config (same project)
+// =====================
+const _cfg = {
+  apiKey:            "AIzaSyBeXkhsE0_n9v3wkfvBCGbkl0Qf5Pk9A1c",
+  authDomain:        "courtiq-ca946.firebaseapp.com",
+  projectId:         "courtiq-ca946",
+  storageBucket:     "courtiq-ca946.firebasestorage.app",
+  messagingSenderId: "949340836985",
+  appId:             "1:949340836985:web:946f148db7cf8e064ef0a8",
+};
+try {
+  if (!firebase.apps.length) firebase.initializeApp(_cfg);
+} catch(e) { showError('Firebase failed to load. Please try again.'); }
+
+const db = firebase.firestore();
+
+// =====================
+// BOOT
+// =====================
+const params = new URLSearchParams(window.location.search);
+const uid    = params.get('uid');
+
+if (!uid) {
+  showError('No player ID in URL. Share link should look like: profile.html?uid=abc123');
+} else {
+  loadProfile(uid);
+}
+
+async function loadProfile(uid) {
+  try {
+    const [playerSnap, dataSnap] = await Promise.all([
+      db.collection('players').doc(uid).get(),
+      db.collection('playerData').doc(uid).get(),
+    ]);
+
+    if (!playerSnap.exists && !dataSnap.exists) {
+      showError('Profile not found. This player may not have a public profile yet.');
+      return;
+    }
+
+    // Check visibility flag — default public if flag not set
+    const data = dataSnap.exists ? dataSnap.data() : {};
+    if (data.profilePublic === false) {
+      showError('This player has set their profile to private.');
+      return;
+    }
+
+    const player  = playerSnap.exists ? playerSnap.data() : {};
+    const profile = data.profile || {};
+    const games   = data.games   || [];
+    const plan    = data.plan    || null;
+
+    // Merge: Firestore players record + playerData.profile
+    const p = { ...player, ...profile };
+
+    renderProfile(p, games, plan, uid);
+  } catch(e) {
+    console.error(e);
+    showError('Error loading profile: ' + e.message);
+  }
+}
+
+// =====================
+// RENDER
+// =====================
+function renderProfile(p, games, plan, uid) {
+  document.title = `${p.firstName || ''} ${p.lastName || ''} — CourtIQ Recruiting Profile`.trim();
+
+  // Avatar
+  const avatarEl = document.getElementById('heroAvatar');
+  if (p.avatarDataUrl) {
+    avatarEl.innerHTML = `<img src="${p.avatarDataUrl}" alt="avatar"/>`;
+  } else {
+    avatarEl.textContent = ((p.firstName?.[0] || '') + (p.lastName?.[0] || '')).toUpperCase() || '?';
+  }
+
+  // Hero basics
+  document.getElementById('heroName').textContent   = `${p.firstName || ''} ${p.lastName || ''}`.trim() || 'Unknown Player';
+  document.getElementById('heroPos').textContent    = posLabel(p.position) || '—';
+  document.getElementById('heroJersey').textContent = p.jersey ? `#${p.jersey}` : '#—';
+
+  const schoolParts = [p.team, p.city].filter(Boolean);
+  document.getElementById('heroSchool').textContent = schoolParts.join(' · ');
+
+  const meta = [];
+  if (p.height)   meta.push(`📏 <strong>${p.height}</strong>`);
+  if (p.weight)   meta.push(`⚖️ <strong>${p.weight}</strong>`);
+  if (p.gradYear) meta.push(`🎓 Class of <strong>${p.gradYear}</strong>`);
+  if (p.years)    meta.push(`🏀 <strong>${p.years} yrs</strong> exp`);
+  document.getElementById('heroMeta').innerHTML = meta.map(m => `<span>${m}</span>`).join('');
+
+  // Goal
+  if (p.goal) {
+    document.getElementById('goalValue').textContent = p.goal;
+    document.getElementById('goalBanner').style.display = 'flex';
+  }
+
+  // Season stats
+  const avgs = calcAvgs(games);
+  if (avgs) {
+    document.getElementById('sPPG').textContent = avgs.ppg;
+    document.getElementById('sRPG').textContent = avgs.rpg;
+    document.getElementById('sAPG').textContent = avgs.apg;
+    document.getElementById('sSPG').textContent = avgs.spg;
+    document.getElementById('sBPG').textContent = avgs.bpg;
+    document.getElementById('sFG').textContent  = avgs.fg;
+    document.getElementById('s3P').textContent  = avgs.thp;
+
+    // W/L
+    document.getElementById('recWins').textContent   = avgs.wins;
+    document.getElementById('recLosses').textContent = avgs.losses;
+    document.getElementById('recGames').innerHTML = `
+      <div style="font-size:.78rem;color:var(--text2);line-height:1.8">
+        <div><strong style="color:var(--text)">${games.length}</strong> Games Logged</div>
+        <div>Win Rate: <strong style="color:var(--text)">${games.length ? Math.round(avgs.wins/games.length*100) : 0}%</strong></div>
+      </div>`;
+
+    // Shooting bars
+    document.getElementById('shootingBars').innerHTML = [
+      ['Field Goal %', avgs._fg,  50],
+      ['3-Point %',    avgs._thp, 40],
+      ['Free Throw %', avgs._ft,  75],
+    ].map(([lbl, val, benchmark]) => `
+      <div class="stat-bar-item">
+        <div class="stat-bar-top">
+          <span class="stat-bar-lbl">${lbl}</span>
+          <span class="stat-bar-val">${val !== null ? val.toFixed(1) + '%' : '—'}</span>
+        </div>
+        <div class="stat-bar-bg">
+          <div class="stat-bar-fill" style="width:${val !== null ? Math.min(val/100*100, 100) : 0}%"></div>
+        </div>
+      </div>`).join('');
+  } else {
+    document.getElementById('recordSection').style.display = 'none';
+    ['sPPG','sRPG','sAPG','sSPG','sBPG','sFG','s3P'].forEach(id =>
+      document.getElementById(id).textContent = '—');
+  }
+
+  // Physical
+  const physRows = [
+    ['Height',    p.height],
+    ['Weight',    p.weight],
+    ['Position',  posLabel(p.position)],
+    ['Hand',      p.hand],
+    ['Class',     p.gradYear ? 'Class of ' + p.gradYear : null],
+    ['Experience',p.years ? p.years + ' years' : null],
+    ['Location',  p.city],
+    ['School',    p.team],
+  ].filter(([,v]) => v);
+  document.getElementById('physicalInfo').innerHTML = physRows.map(([l,v]) =>
+    `<div class="info-row"><span class="lbl">${l}</span><span class="val">${v}</span></div>`
+  ).join('') || '<p style="color:var(--text3);font-size:.84rem">No physical info added yet</p>';
+
+  // Bio
+  document.getElementById('bioText').textContent = p.bio || 'No bio added yet.';
+
+  // Strengths
+  const strengths = (p.strengths || '').split(',').map(s => s.trim()).filter(Boolean);
+  const improves  = (p.weaknesses || '').split(',').map(s => s.trim()).filter(Boolean);
+  document.getElementById('strengthTags').innerHTML = strengths.length
+    ? strengths.map(s => `<span class="tag strength">✓ ${s}</span>`).join('')
+    : '<span style="color:var(--text3);font-size:.82rem">None listed</span>';
+  document.getElementById('improveTags').innerHTML = improves.length
+    ? improves.map(s => `<span class="tag improve">↑ ${s}</span>`).join('')
+    : '<span style="color:var(--text3);font-size:.82rem">None listed</span>';
+
+  // Training plan
+  if (plan && plan.days) {
+    const done = plan.completedDays?.length || 0;
+    const pct  = Math.min(100, Math.round(done / plan.totalDays * 100));
+    document.getElementById('trainingSection').style.display = 'block';
+    document.getElementById('trainingBody').innerHTML = `
+      <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center">
+        <div style="flex:1;min-width:180px">
+          <div style="font-size:.78rem;color:var(--text2);margin-bottom:6px">${plan.position} · ${plan.goal} · ${plan.difficulty}</div>
+          <div style="height:8px;background:var(--bg3);border-radius:4px;overflow:hidden">
+            <div style="width:${pct}%;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:4px"></div>
+          </div>
+          <div style="font-size:.75rem;color:var(--text3);margin-top:5px">${done} / ${plan.totalDays} days completed (${pct}%)</div>
+        </div>
+        <div style="text-align:center">
+          <div style="font-family:'Bebas Neue',sans-serif;font-size:2rem;color:var(--accent)">${pct}%</div>
+          <div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text3)">Complete</div>
+        </div>
+      </div>`;
+  }
+
+  // Film — use the most recent game with a film link
+  const filmGame = [...games].reverse().find(g => g.film?.trim());
+  if (filmGame) {
+    document.getElementById('filmCta').style.display = 'flex';
+    document.getElementById('filmUrl').textContent   = filmGame.film;
+    document.getElementById('filmLink').href         = filmGame.film;
+  } else if (p.hudl) {
+    document.getElementById('filmCta').style.display = 'flex';
+    document.getElementById('filmUrl').textContent   = p.hudl;
+    document.getElementById('filmLink').href         = p.hudl;
+  }
+
+  // Recent games (last 8)
+  const recentGames = [...games].reverse().slice(0, 8);
+  if (recentGames.length) {
+    document.getElementById('gamesSection').style.display = 'block';
+    document.getElementById('gamesBody').innerHTML = recentGames.map(g => `
+      <tr>
+        <td>${fmtDate(g.date)}</td>
+        <td><strong>${g.opponent}</strong></td>
+        <td class="res-${g.result}">${g.result}</td>
+        <td><strong>${g.pts}</strong></td>
+        <td>${g.reb}</td><td>${g.ast}</td><td>${g.stl}</td>
+        <td>${g.fgm}/${g.fga}</td><td>${g.tpm}/${g.tpa}</td>
+      </tr>`).join('');
+  }
+
+  // Social links
+  const socials = [];
+  if (p.hudl)     socials.push(['🎬 Hudl',       p.hudl]);
+  if (p.maxpreps) socials.push(['📊 MaxPreps',    p.maxpreps]);
+  if (p.insta)    socials.push(['📸 Instagram',   'https://instagram.com/' + p.insta.replace('@','')]);
+  if (p.twitter)  socials.push(['𝕏 Twitter',      'https://twitter.com/'   + p.twitter.replace('@','')]);
+  if (socials.length) {
+    document.getElementById('socialSection').style.display = 'block';
+    document.getElementById('socialRow').innerHTML = socials.map(([lbl, url]) =>
+      `<a href="${url}" target="_blank" rel="noopener" class="social-link">${lbl} ↗</a>`
+    ).join('');
+  }
+
+  // Copy link button
+  document.getElementById('copyLinkBtn').addEventListener('click', () => {
+    navigator.clipboard.writeText(window.location.href).catch(() => {});
+    const btn = document.getElementById('copyLinkBtn');
+    btn.textContent = '✅ Copied!';
+    setTimeout(() => { btn.textContent = '🔗 Copy Link'; }, 2000);
+  });
+
+  // Show page
+  document.getElementById('loadingScreen').style.display = 'none';
+  document.getElementById('profilePage').style.display = 'block';
+}
+
+// =====================
+// HELPERS
+// =====================
+function calcAvgs(games) {
+  if (!games.length) return null;
+  const n   = games.length;
+  const sum = k => games.reduce((a, g) => a + (parseFloat(g[k]) || 0), 0);
+  const fgm = sum('fgm'), fga = sum('fga');
+  const tpm = sum('tpm'), tpa = sum('tpa');
+  const ftm = sum('ftm'), fta = sum('fta');
+  const _fg  = fga > 0 ? fgm / fga * 100 : null;
+  const _thp = tpa > 0 ? tpm / tpa * 100 : null;
+  const _ft  = fta > 0 ? ftm / fta * 100 : null;
+  return {
+    ppg: (sum('pts') / n).toFixed(1),
+    rpg: (sum('reb') / n).toFixed(1),
+    apg: (sum('ast') / n).toFixed(1),
+    spg: (sum('stl') / n).toFixed(1),
+    bpg: (sum('blk') / n).toFixed(1),
+    fg:  _fg  !== null ? _fg.toFixed(1)  + '%' : '—',
+    thp: _thp !== null ? _thp.toFixed(1) + '%' : '—',
+    _fg, _thp, _ft,
+    wins:   games.filter(g => g.result === 'W').length,
+    losses: games.filter(g => g.result === 'L').length,
+  };
+}
+
+function posLabel(pos) {
+  return { PG:'Point Guard', SG:'Shooting Guard', SF:'Small Forward', PF:'Power Forward', C:'Center' }[pos] || pos || '—';
+}
+
+function fmtDate(d) {
+  if (!d) return '—';
+  const dt = new Date(d + 'T00:00:00');
+  return isNaN(dt) ? d : dt.toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' });
+}
+
+function showError(msg) {
+  document.getElementById('loadingScreen').style.display = 'none';
+  document.getElementById('errorMsg').textContent = msg;
+  document.getElementById('errorScreen').style.display = 'flex';
+}
+</script>
+</body>
+</html>
